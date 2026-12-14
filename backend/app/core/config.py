@@ -18,6 +18,9 @@ class Settings(BaseSettings):
 
     # LLM
     OPENAI_API_KEY: str
+    LLM_API_KEY: Optional[str] = None  # Key for the curation LLM (e.g. Claude); falls back to OPENAI_API_KEY
+    LLM_BASE_URL: Optional[str] = None  # e.g. https://api.anthropic.com/v1/ ; None = OpenAI
+    EMBEDDINGS_API_KEY: Optional[str] = None  # OpenAI key for embeddings only; falls back to OPENAI_API_KEY
     LLM_MODEL: str = "gpt-5-nano"
 
     # LLM Rate Limiting & Parallelization
