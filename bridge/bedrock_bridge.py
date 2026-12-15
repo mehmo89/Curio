@@ -10,7 +10,8 @@ Settings (environment):
     BEDROCK_REGION       default us-east-1
     BEDROCK_CHAT_MODEL   default us.anthropic.claude-sonnet-5-5   (the model name Curio sends is ignored)
     BEDROCK_EMBED_MODEL  default amazon.titan-embed-text-v2:0
-    BEDROCK_EMBED_DIMS   default 512
+    BEDROCK_EMBED_DIMS   default 1024 (Titan v2 maximum)
+    BRIDGE_PAD_DIMS      default 1536 (zero-padded to the size Curio's database column expects)
 """
 import json
 import os
@@ -23,7 +24,8 @@ import boto3
 REGION = os.environ.get("BEDROCK_REGION", "us-east-1")
 CHAT_MODEL = os.environ.get("BEDROCK_CHAT_MODEL", "us.anthropic.claude-sonnet-5-5")
 EMBED_MODEL = os.environ.get("BEDROCK_EMBED_MODEL", "amazon.titan-embed-text-v2:0")
-EMBED_DIMS = int(os.environ.get("BEDROCK_EMBED_DIMS", "512"))
+EMBED_DIMS = int(os.environ.get("BEDROCK_EMBED_DIMS", "1024"))
+PAD_TO = int(os.environ.get("BRIDGE_PAD_DIMS", "1536"))   # Curio's pgvector column expects 1536 (OpenAI size)
 PORT = int(os.environ.get("BRIDGE_PORT", "8765"))
 
 client = boto3.client("bedrock-runtime", region_name=REGION)
@@ -67,7 +69,10 @@ def embeddings(body: dict) -> dict:
         payload = json.dumps({"inputText": text[:20000], "dimensions": EMBED_DIMS, "normalize": True})
         r = client.invoke_model(modelId=EMBED_MODEL, body=payload, contentType="application/json")
         d = json.loads(r["body"].read())
-        data.append({"object": "embedding", "index": i, "embedding": d["embedding"]})
+        vec = d["embedding"]
+        if PAD_TO > len(vec):                        # zero padding keeps cosine similarity unchanged
+            vec = vec + [0.0] * (PAD_TO - len(vec))
+        data.append({"object": "embedding", "index": i, "embedding": vec})
         tokens += d.get("inputTextTokenCount", 0)
     return {"object": "list", "data": data, "model": body.get("model", EMBED_MODEL),
             "usage": {"prompt_tokens": tokens, "total_tokens": tokens}}

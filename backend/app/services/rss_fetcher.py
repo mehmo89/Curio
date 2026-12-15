@@ -12,7 +12,26 @@ import re
 import hashlib
 import os
 from pathlib import Path
-import magic
+try:
+    import magic  # needs the libmagic system library
+except ImportError:  # e.g. local runs without libmagic: fall back to signature checks
+    magic = None
+
+
+def _sniff_image_mime(content: bytes) -> str:
+    """Detect the image type from its first bytes when libmagic is not available."""
+    head = content[:512]
+    if head.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if head[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "image/webp"
+    if b"<svg" in head.lower():
+        return "image/svg+xml"
+    return "application/octet-stream"
 
 logger = logging.getLogger(__name__)
 
@@ -402,7 +421,7 @@ class RSSFetcher:
                         return None
 
             # Validate actual file type using magic bytes
-            mime_type = magic.from_buffer(content, mime=True)
+            mime_type = magic.from_buffer(content, mime=True) if magic else _sniff_image_mime(content)
             if mime_type not in settings.ALLOWED_IMAGE_TYPES:
                 logger.warning(
                     f"Invalid file type '{mime_type}' (magic bytes) for {image_url}"
