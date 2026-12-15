@@ -56,10 +56,11 @@ async def _get_article_lock(article_id: int) -> asyncio.Lock:
 def _extract_json(text: str) -> dict:
     """Parse the JSON object from a model reply, tolerating code fences and surrounding text."""
     text = (text or "").strip()
-    start, end = text.find("{"), text.rfind("}")
-    if start == -1 or end == -1:
+    start = text.find("{")
+    if start == -1:
         raise ValueError("No JSON object in response")
-    return json.loads(text[start : end + 1])
+    obj, _ = json.JSONDecoder().raw_decode(text[start:])  # first object only; ignores trailing text
+    return obj
 
 
 class LLMProcessor:
