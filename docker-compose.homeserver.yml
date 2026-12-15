@@ -1,0 +1,85 @@
+# Curio on a home server: Postgres (pgvector), Bedrock bridge (Claude + Titan), backend, frontend.
+# Everything is built from this repository. Only the frontend publishes a port.
+#
+#   cp .env.homeserver.example .env && chmod 600 .env   # then fill in the values
+#   docker compose -f docker-compose.homeserver.yml up -d --build
+#
+# See DEPLOY-HOMESERVER.md.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: curio
+      POSTGRES_USER: curio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U curio -d curio"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  bridge:
+    build: ./bridge
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?set AWS_ACCESS_KEY_ID in .env}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?set AWS_SECRET_ACCESS_KEY in .env}
+      BEDROCK_REGION: ${BEDROCK_REGION:-us-east-1}
+      BEDROCK_CHAT_MODEL: ${BEDROCK_CHAT_MODEL:-us.anthropic.claude-sonnet-5-5}
+      BEDROCK_EMBED_MODEL: ${BEDROCK_EMBED_MODEL:-amazon.titan-embed-text-v2:0}
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    # Migrations first, then the API (same order as the upstream all-in-one image)
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: curio
+      POSTGRES_USER: curio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      # LLM through the bridge; the keys are placeholders, the bridge uses AWS credentials
+      OPENAI_API_KEY: unused
+      LLM_API_KEY: unused
+      EMBEDDINGS_API_KEY: unused
+      LLM_BASE_URL: http://bridge:8765/v1
+      EMBEDDINGS_BASE_URL: http://bridge:8765/v1
+      LLM_MODEL: claude-sonnet-5-5
+      LLM_MAX_CONCURRENT: ${LLM_MAX_CONCURRENT:-3}
+      # Login: OAuth/OIDC, or DEV_MODE=true (no login at all, see DEPLOY-HOMESERVER.md)
+      DEV_MODE: ${DEV_MODE:-false}
+      OAUTH_CLIENT_ID: ${OAUTH_CLIENT_ID:-}
+      OAUTH_CLIENT_SECRET: ${OAUTH_CLIENT_SECRET:-}
+      OAUTH_SERVER_METADATA_URL: ${OAUTH_SERVER_METADATA_URL:-}
+      OAUTH_REDIRECT_URI: ${OAUTH_REDIRECT_URI:-}
+      CORS_ORIGINS: ${CURIO_URL:?set CURIO_URL in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ENABLE_HSTS: ${ENABLE_HSTS:-false}
+      MEDIA_ROOT: /app/media
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - media:/app/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bridge:
+        condition: service_started
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      # Bind to one address only: 127.0.0.1, the LAN IP or the Tailscale IP of the server
+      - "${CURIO_BIND:-127.0.0.1}:${CURIO_PORT:-3000}:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  media:

@@ -131,6 +131,33 @@ export const getArticle = async (id: number): Promise<Article> => {
   return data;
 };
 
+export interface MagazineArticle {
+  article_id: number;
+  lang: "en" | "de";
+  source_lang: string | null;
+  available: string[];
+  video_url: string;
+  image_url: string | null;
+  channel: string | null;
+  published_date: string | null;
+  title: string;
+  subtitle: string;
+  lead: string;
+  body: string;
+}
+
+/** Magazine article for a YouTube video; a missing language is written on first request (up to a minute). */
+export const getMagazineArticle = async (
+  id: number,
+  lang?: "en" | "de"
+): Promise<MagazineArticle> => {
+  const { data } = await api.get(`/articles/${id}/magazine`, {
+    params: lang ? { lang } : undefined,
+    timeout: 180000,
+  });
+  return data;
+};
+
 export const getArticlesBatch = async (
   articleIds: number[]
 ): Promise<Article[]> => {

@@ -53,10 +53,23 @@ async def _get_article_lock(article_id: int) -> asyncio.Lock:
         return _article_locks[article_id]
 
 
+def _extract_json(text: str) -> dict:
+    """Parse the JSON object from a model reply, tolerating code fences and surrounding text."""
+    text = (text or "").strip()
+    start = text.find("{")
+    if start == -1:
+        raise ValueError("No JSON object in response")
+    obj, _ = json.JSONDecoder().raw_decode(text[start:])  # first object only; ignores trailing text
+    return obj
+
+
 class LLMProcessor:
     def __init__(self, db: Session):
         self.db = db
-        self.client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+        self.client = AsyncOpenAI(
+            api_key=settings.LLM_API_KEY or settings.OPENAI_API_KEY,
+            base_url=settings.LLM_BASE_URL or None,
+        )
         self.duplicate_detector = DuplicateDetector(db)
         # Use shared instances to coordinate across parallel requests
         self.rate_limiter = _get_shared_rate_limiter()
@@ -145,6 +158,14 @@ class LLMProcessor:
             logger.warning(f"Failed to process {failed} articles")
 
         logger.info(f"Processed {processed} articles with LLM (parallel)")
+
+        # Recommended YouTube videos get a magazine article from their transcript
+        try:
+            from app.services.video_article import VideoArticleService
+
+            await VideoArticleService(self.db).generate_for_recommended(user_id)
+        except Exception as e:  # never let video articles break the normal processing
+            logger.error(f"Video article step failed: {e}")
         return processed
 
     async def _process_single_article(
@@ -260,10 +281,9 @@ Analyze this article and provide your assessment."""
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
                 ],
-                response_format={"type": "json_object"},
             )
 
-            result = json.loads(response.choices[0].message.content)
+            result = _extract_json(response.choices[0].message.content)
             return result
 
         except Exception as e:
@@ -388,7 +408,6 @@ Analyze and provide comprehensive JSON output."""
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_prompt},
                     ],
-                    response_format={"type": "json_object"},
                 )
 
                 # Report actual usage for better rate limiting
@@ -398,7 +417,7 @@ Analyze and provide comprehensive JSON output."""
                         actual_tokens, estimated_tokens
                     )
 
-            result = json.loads(response.choices[0].message.content)
+            result = _extract_json(response.choices[0].message.content)
 
             # Log the response (DEBUG level for details)
             logger.debug("=" * 80)

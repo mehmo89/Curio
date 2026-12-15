@@ -26,7 +26,10 @@ class DuplicateDetector:
 
     def __init__(self, db: Session):
         self.db = db
-        self.client = openai.OpenAI(api_key=settings.OPENAI_API_KEY)
+        self.client = openai.OpenAI(
+            api_key=settings.EMBEDDINGS_API_KEY or settings.OPENAI_API_KEY,
+            base_url=settings.EMBEDDINGS_BASE_URL or None,
+        )
         self.embedding_model = settings.EMBEDDING_MODEL
         self.similarity_threshold = settings.DUPLICATE_SIMILARITY_THRESHOLD
 

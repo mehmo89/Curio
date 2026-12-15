@@ -290,6 +290,49 @@ def update_article(
     return article
 
 
+@router.get("/{article_id}/magazine")
+async def get_magazine_article(
+    article_id: int,
+    lang: Optional[str] = Query(None, pattern="^(en|de)$"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Magazine article for a YouTube video in `lang` (default: the spoken language).
+
+    A missing language version is written on first request, which takes up to a minute.
+    """
+    from app.services.video_article import VideoArticleService, youtube_id, default_lang
+
+    validate_positive_int(article_id, "article_id")
+    article = (
+        db.query(Article)
+        .options(joinedload(Article.feed))
+        .filter(Article.id == article_id, Article.user_id == current_user.id)
+        .first()
+    )
+    if not article:
+        raise HTTPException(status_code=404, detail="Article not found")
+    if not youtube_id(article.link):
+        raise HTTPException(status_code=400, detail="Not a YouTube video")
+
+    version = await VideoArticleService(db).ensure(article, lang)
+    if version is None:
+        status = (article.magazine or {}).get("status", "error")
+        detail = "No transcript available for this video" if status == "no_transcript" else "Article could not be written"
+        raise HTTPException(status_code=422, detail=detail)
+    return {
+        "article_id": article.id,
+        "lang": lang or default_lang(article.transcript_lang),
+        "source_lang": article.magazine_source_lang,
+        "available": article.magazine_langs,
+        "video_url": article.link,
+        "image_url": (article.image_urls or [None])[0],
+        "channel": article.feed_source_title,
+        "published_date": article.published_date,
+        **version,
+    }
+
+
 @router.get("/{article_id}/related", response_model=List[ArticleSchema])
 def get_related_articles(
     article_id: int,
