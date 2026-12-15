@@ -27,6 +27,9 @@ EMBED_MODEL = os.environ.get("BEDROCK_EMBED_MODEL", "amazon.titan-embed-text-v2:
 EMBED_DIMS = int(os.environ.get("BEDROCK_EMBED_DIMS", "1024"))
 PAD_TO = int(os.environ.get("BRIDGE_PAD_DIMS", "1536"))   # Curio's pgvector column expects 1536 (OpenAI size)
 PORT = int(os.environ.get("BRIDGE_PORT", "8765"))
+# Loopback by default. In Docker set BRIDGE_HOST=0.0.0.0: the port is then only reachable
+# on the internal compose network, because docker-compose.homeserver.yml publishes no port for it.
+HOST = os.environ.get("BRIDGE_HOST", "127.0.0.1")
 
 client = boto3.client("bedrock-runtime", region_name=REGION)
 
@@ -112,5 +115,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Bedrock bridge on http://127.0.0.1:{PORT}/v1  chat={CHAT_MODEL} embed={EMBED_MODEL} region={REGION}", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    print(f"Bedrock bridge on http://{HOST}:{PORT}/v1  chat={CHAT_MODEL} embed={EMBED_MODEL} region={REGION}", flush=True)
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
