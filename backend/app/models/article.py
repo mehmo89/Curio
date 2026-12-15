@@ -68,6 +68,13 @@ class Article(Base):
     # Tracks which newspaper edition (date) and which section the article appeared in
     newspaper_appearances = Column(JSON, default=dict)
 
+    # Video articles (YouTube): transcript and magazine-style article per language
+    transcript = Column(Text, nullable=True)
+    transcript_lang = Column(String, nullable=True)  # e.g. "en"
+    # {"source_lang": "en", "status": "ok" | "no_transcript" | "error",
+    #  "versions": {"en": {"title", "subtitle", "lead", "body"}, "de": {...}}}
+    magazine = Column(JSON, nullable=True)
+
     # Metadata
     is_read = Column(Boolean, default=False)  # False = "NEW" article, True = read
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
@@ -89,3 +96,15 @@ class Article(Base):
         elif self.feed_id is None:
             return "Nonexistent feed"  # Feed was deleted
         return None
+
+    @property
+    def magazine_langs(self):
+        """Languages in which a magazine article exists (empty when none)."""
+        if self.magazine and self.magazine.get("status") == "ok":
+            return sorted((self.magazine.get("versions") or {}).keys())
+        return []
+
+    @property
+    def magazine_source_lang(self):
+        """Default language of the magazine article: the video's spoken language."""
+        return (self.magazine or {}).get("source_lang")

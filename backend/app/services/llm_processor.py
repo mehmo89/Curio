@@ -158,6 +158,14 @@ class LLMProcessor:
             logger.warning(f"Failed to process {failed} articles")
 
         logger.info(f"Processed {processed} articles with LLM (parallel)")
+
+        # Recommended YouTube videos get a magazine article from their transcript
+        try:
+            from app.services.video_article import VideoArticleService
+
+            await VideoArticleService(self.db).generate_for_recommended(user_id)
+        except Exception as e:  # never let video articles break the normal processing
+            logger.error(f"Video article step failed: {e}")
         return processed
 
     async def _process_single_article(

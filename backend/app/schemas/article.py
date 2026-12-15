@@ -55,6 +55,10 @@ class Article(ArticleBase):
     # Feed source information
     feed_source_title: Optional[str] = None  # From feed.source_title
 
+    # Video magazine article (languages available, default language)
+    magazine_langs: List[str] = []
+    magazine_source_lang: Optional[str] = None
+
     # Duplicate detection
     is_duplicate: bool = False
     duplicate_of_id: Optional[int] = None
@@ -104,6 +108,8 @@ class ArticleList(BaseModel):
 
     # Feed source information
     feed_source_title: Optional[str] = None
+    magazine_langs: List[str] = []
+    magazine_source_lang: Optional[str] = None
 
     # Duplicate detection (without embedding)
     is_duplicate: bool = False

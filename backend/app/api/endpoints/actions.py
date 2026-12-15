@@ -86,6 +86,20 @@ async def process_articles(
     return {"message": "Articles processed successfully", "processed_count": processed}
 
 
+@router.post("/generate-video-articles")
+@limiter.limit("10/hour")
+async def generate_video_articles(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Write magazine articles for recommended YouTube videos that have none yet."""
+    from app.services.video_article import VideoArticleService
+
+    count = await VideoArticleService(db).generate_for_recommended(current_user.id)
+    return {"message": "Video articles generated", "count": count}
+
+
 @router.post("/regenerate-summaries")
 @limiter.limit("5/hour")
 async def regenerate_summaries(

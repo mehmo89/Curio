@@ -5,6 +5,7 @@ import ProtectedRoute from "./components/Auth/ProtectedRoute";
 import Layout from "./components/Layout/Layout";
 import HomePage from "./pages/HomePage";
 import SettingsPage from "./pages/SettingsPage";
+import ArticleReaderPage from "./pages/ArticleReaderPage";
 import CategoryPage from "./pages/CategoryPage";
 import AllArticlesPage from "./pages/AllArticlesPage";
 import SavedArticlesPage from "./pages/SavedArticlesPage";
@@ -33,6 +34,10 @@ function App() {
                       <Route path="/all" element={<AllArticlesPage />} />
                       <Route path="/saved" element={<SavedArticlesPage />} />
                       <Route path="/settings" element={<SettingsPage />} />
+                      <Route
+                        path="/article/:id"
+                        element={<ArticleReaderPage />}
+                      />
                     </Routes>
                   </Layout>
                 </ProtectedRoute>

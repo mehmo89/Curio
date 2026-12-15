@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { updateArticle, reprocessArticle } from "../services/api";
 
 /**
@@ -24,13 +25,21 @@ export function useArticleActions() {
     },
   });
 
+  const navigate = useNavigate();
+
   const handleClick = (article: {
     id: number;
     is_read: boolean;
     link: string;
+    magazine_langs?: string[];
   }) => {
     if (!article.is_read) {
       markReadMutation.mutate(article.id);
+    }
+    // Videos with a magazine article open in the reader; everything else opens the source
+    if (article.magazine_langs && article.magazine_langs.length > 0) {
+      navigate(`/article/${article.id}`);
+      return;
     }
     window.open(article.link, "_blank");
   };

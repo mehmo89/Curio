@@ -55,6 +55,9 @@ export interface Article {
   title_embedding?: string | null; // JSON string of embedding vector - only in full article view
   // Newspaper tracking
   newspaper_appearances?: Record<string, string> | null; // { "2025-11-22": "today" | "technology" | ... } - only in full article view
+  // Video magazine article (YouTube): languages available and default language
+  magazine_langs?: string[];
+  magazine_source_lang?: string | null;
   // Metadata
   is_read: boolean; // false = "NEW" article, true = read
   created_at: string;
